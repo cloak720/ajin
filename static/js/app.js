@@ -211,11 +211,11 @@ const OrderFlow = (() => {
   function orderDetailsHtml(order, extraRows = "") {
     return `
       <dl class="kv">
-        <dt>Order ID</dt><dd class="mono">#${esc(order.order_id)}</dd>
+        <dt>Order</dt><dd><span class="id">${esc(order.order_id)}</span></dd>
         <dt>Customer</dt><dd>${esc(order.customer_name)}</dd>
         <dt>Product</dt><dd>${esc(order.product_name)}</dd>
-        <dt>Quantity</dt><dd class="mono">${esc(order.quantity)}</dd>
-        <dt>Total amount</dt><dd class="mono">${esc(money(order.total_amount))}</dd>
+        <dt>Quantity</dt><dd class="tnum">${esc(order.quantity)}</dd>
+        <dt>Total amount</dt><dd class="tnum">${esc(money(order.total_amount))}</dd>
         <dt>Status</dt><dd><span class="badge badge-${esc(order.status.toLowerCase())}">${esc(order.status)}</span></dd>
         <dt>Created</dt><dd>${esc(dateTime(order.created_at))}</dd>
         ${order.processed_at ? `<dt>Processed</dt><dd>${esc(dateTime(order.processed_at))}</dd>` : ""}
@@ -228,7 +228,7 @@ const OrderFlow = (() => {
       const res = await api("/api/queue/next");
       $("#detail-title").textContent = "Next order to process";
       $("#detail-sub").textContent = `Front of the queue · ${res.queue_length} order${res.queue_length === 1 ? "" : "s"} waiting`;
-      $("#detail-body").innerHTML = orderDetailsHtml(res.order, `<dt>Position</dt><dd class="mono">1 (front)</dd>`);
+      $("#detail-body").innerHTML = orderDetailsHtml(res.order, `<dt>Position</dt><dd>1 of ${res.queue_length} (front)</dd>`);
       $("#detail-foot").innerHTML = `
         <button type="button" class="btn" data-close-modal>Close</button>
         <button type="button" class="btn btn-primary" data-action="process-next">Process this order</button>`;
@@ -256,6 +256,16 @@ const OrderFlow = (() => {
     });
   }
 
+  function initShortcuts() {
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "/" || e.ctrlKey || e.metaKey) return;
+      const tag = (document.activeElement && document.activeElement.tagName) || "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      const input = $(".lookup input");
+      if (input) { e.preventDefault(); input.focus(); }
+    });
+  }
+
   function initSidebar() {
     const sidebar = $("#sidebar");
     const btn = $("#menu-btn");
@@ -276,25 +286,27 @@ const OrderFlow = (() => {
     }).join("");
   }
 
+  function plural(n, word) { return `${n} ${word}${n === 1 ? "" : "s"}`; }
+
   function renderSearchResult(id, res) {
     const out = $("#search-result");
     const queueStep = res.location === "queue"
-      ? `<li class="hit"><div class="step-title">1 · Queue scan</div>
-           <div class="step-text">Found at position ${res.queue_position} after ${res.queue_scanned} comparison${res.queue_scanned === 1 ? "" : "s"}, scanning from the front.</div></li>`
-      : `<li class="miss"><div class="step-title">1 · Queue scan</div>
-           <div class="step-text">Checked ${res.queue_scanned} pending order${res.queue_scanned === 1 ? "" : "s"}; not in the queue.</div></li>`;
+      ? `<li class="hit"><div class="step-title">Queue scan</div>
+           <div class="step-text">Found at position ${res.queue_position} after ${plural(res.queue_scanned, "comparison")}, scanning from the front.</div></li>`
+      : `<li><div class="step-title">Queue scan</div>
+           <div class="step-text">Checked ${plural(res.queue_scanned, "pending order")}. Not in the queue.</div></li>`;
 
     let bstStep;
     if (res.location === "queue") {
-      bstStep = `<li><div class="step-title">2 · BST search</div>
-        <div class="step-text">Skipped. The order is still pending, so it has not been inserted into the tree yet.</div></li>`;
+      bstStep = `<li><div class="step-title">BST search</div>
+        <div class="step-text">Not needed. The order is still pending, so it has not been inserted into the tree yet.</div></li>`;
     } else {
       const n = res.bst_path.length;
-      bstStep = `<li class="${res.found ? "hit" : "miss"}"><div class="step-title">2 · BST search</div>
+      bstStep = `<li class="${res.found ? "hit" : ""}"><div class="step-title">BST search</div>
         <div class="step-text">${res.found
-          ? `Found after ${n} comparison${n === 1 ? "" : "s"}, going left for smaller IDs and right for larger.`
-          : n ? `Reached an empty subtree after ${n} comparison${n === 1 ? "" : "s"}; not in the tree.` : "The tree is empty."}</div>
-        <div class="path">${pathHtml(res.bst_path, res.found ? id : null)}</div></li>`;
+          ? `Found after ${plural(n, "comparison")}, going left for smaller IDs and right for larger ones.`
+          : n ? `Reached an empty subtree after ${plural(n, "comparison")}. Not in the tree.` : "The tree is empty."}</div>
+        ${n ? `<div class="path">${pathHtml(res.bst_path, res.found ? id : null)}</div>` : ""}</li>`;
     }
 
     const trace = `<section class="card"><div class="card-head"><h2>How it was found</h2></div>
@@ -302,25 +314,30 @@ const OrderFlow = (() => {
 
     if (!res.found) {
       out.innerHTML = `<div class="result-grid">
-        <section class="card"><div class="empty">No order with ID <strong class="mono">#${esc(id)}</strong> exists in the queue or the processed records.</div></section>
+        <section class="card"><div class="empty">No order <strong>#${esc(id)}</strong> in the queue or in the processed records.</div></section>
         ${trace}</div>`;
       return;
     }
 
     const o = res.order;
     const where = res.location === "queue"
-      ? `Pending queue · position ${res.queue_position}`
-      : "Processed records (BST)";
+      ? `Waiting in the pending queue at position ${res.queue_position}`
+      : "Stored in the processed records (BST)";
+    const actions = [];
+    if (res.location === "bst") actions.push(`<a class="btn" href="/dsa?find=${encodeURIComponent(o.order_id)}">Show node in tree</a>`);
+    if (res.location === "queue" && res.queue_position === 1) actions.push(`<button class="btn btn-primary" data-action="process-next">Process this order</button>`);
+    if (res.location === "queue") actions.push(`<a class="link" href="/queue">Open queue</a>`);
+
     out.innerHTML = `<div class="result-grid">
       <section class="card">
         <div class="result-body">
           <div class="result-title">
-            <span class="mono">#${esc(o.order_id)}</span>
+            <span class="id">${esc(o.order_id)}</span>
             <span class="badge badge-${esc(o.status.toLowerCase())}">${esc(o.status)}</span>
           </div>
-          ${orderDetailsHtml(o, `<dt>Location</dt><dd>${esc(where)}</dd>`)}
-          ${res.location === "bst" ? `<a class="link" href="/dsa?find=${encodeURIComponent(o.order_id)}">Show this node in the tree</a>` : ""}
-          ${res.location === "queue" && res.queue_position === 1 ? `<button class="btn btn-primary" data-action="process-next">Process this order now</button>` : ""}
+          <p class="result-where">${esc(where)}</p>
+          ${orderDetailsHtml(o)}
+          ${actions.length ? `<div class="result-actions">${actions.join("")}</div>` : ""}
         </div>
       </section>
       ${trace}</div>`;
@@ -361,31 +378,40 @@ const OrderFlow = (() => {
   const SVG_NS = "http://www.w3.org/2000/svg";
   const tree = { nodes: new Map(), edges: new Map(), inorder: [], timer: null };
 
+  const ARROW_LEFT = `<svg viewBox="0 0 34 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M33 7H2M8 1L2 7l6 6"/></svg>`;
+
   function renderQueue(items, lastOp) {
     const box = $("#qviz");
     const dequeueBtn = $("#dsa-dequeue");
     if (dequeueBtn) dequeueBtn.disabled = items.length === 0;
 
-    const outEnd = `<div class="q-end"><span class="q-arrow">←</span><span>dequeue</span></div>`;
-    const inEnd = `<div class="q-end"><span class="q-arrow">←</span><span>enqueue</span></div>`;
+    const outPort = `<div class="q-port">${ARROW_LEFT}<strong>Dequeue</strong>leaves from front</div>`;
+    const inPort = `<div class="q-port">${ARROW_LEFT}<strong>Enqueue</strong>joins at rear</div>`;
 
     if (!items.length) {
-      box.innerHTML = `${outEnd}<div class="q-empty">Queue is empty (front = rear = none)</div>${inEnd}`;
+      box.innerHTML = `${outPort}<div class="q-empty">Queue is empty · front and rear point to nothing</div>${inPort}`;
       return;
     }
-    const cells = items.map((o, i) => {
+    const slots = items.map((o, i) => {
       const isFront = i === 0;
       const isRear = i === items.length - 1;
       const added = lastOp && lastOp.type === "enqueue" && lastOp.id === o.order_id;
-      return `<div class="q-cell ${isFront ? "front" : ""} ${added ? "just-added" : ""}" title="${esc(o.customer_name)} · ${esc(money(o.total_amount))}">
-        ${isFront ? `<span class="q-marker">FRONT</span>` : ""}
-        ${isRear ? `<span class="q-marker rear">REAR</span>` : ""}
-        <div class="q-idx">[${i}]</div>
-        <div class="q-id">#${esc(o.order_id)}</div>
-        <div class="q-name">${esc(o.customer_name)}</div>
+      const pointers = [
+        isFront ? `<span class="q-pointer front">FRONT</span>` : "",
+        isRear ? `<span class="q-pointer">REAR</span>` : "",
+      ].join("");
+      return `<div class="q-slot ${isFront ? "front" : ""} ${added ? "just-added" : ""}">
+        <div class="q-cell" title="${esc(o.customer_name)} · ${esc(money(o.total_amount))}">
+          <span class="q-idx">index ${i}</span>
+          <span class="id q-id">${esc(o.order_id)}</span>
+          <span class="q-name">${esc(o.customer_name)}</span>
+          <span class="q-amt">${esc(money(o.total_amount))}</span>
+        </div>
+        <div class="q-pointers">${pointers}</div>
       </div>`;
     }).join("");
-    box.innerHTML = `${outEnd}<div class="q-cells">${cells}</div>${inEnd}`;
+    const ghost = `<div class="q-slot ghost"><div class="q-cell">next order<br>goes here</div><div class="q-pointers"></div></div>`;
+    box.innerHTML = `${outPort}<div class="q-lane">${slots}${ghost}</div>${inPort}`;
   }
 
   function svgEl(name, attrs) {
@@ -422,7 +448,12 @@ const OrderFlow = (() => {
       walk(node.right, depth + 1, node);
     })(root, 0, null);
 
-    const GAP_X = 50, GAP_Y = 66, PAD_X = 34, PAD_TOP = 36, PAD_BOTTOM = 30, R = 19;
+    // spread nodes to use the panel width, within readable limits
+    const R = 22, GAP_Y = 76, PAD_X = 40, PAD_TOP = 44, PAD_BOTTOM = 28;
+    const available = wrap.clientWidth - PAD_X * 2;
+    const GAP_X = placed.length > 1
+      ? Math.max(54, Math.min(110, available / (placed.length - 1)))
+      : 0;
     const width = Math.max(PAD_X * 2 + (placed.length - 1) * GAP_X, 320);
     const height = PAD_TOP + maxDepth * GAP_Y + PAD_BOTTOM + R;
     const offset = (width - (PAD_X * 2 + (placed.length - 1) * GAP_X)) / 2;
@@ -463,7 +494,7 @@ const OrderFlow = (() => {
     });
 
     const rootPos = pos.get(root.key);
-    const label = svgEl("text", { x: rootPos.x, y: rootPos.y - R - 8, class: "t-label" });
+    const label = svgEl("text", { x: rootPos.x, y: rootPos.y - R - 10, class: "t-label" });
     label.textContent = "root";
     nodeLayer.appendChild(label);
   }
@@ -501,7 +532,9 @@ const OrderFlow = (() => {
       strip.innerHTML = `<span class="placeholder">Run the traversal to list nodes in visiting order.</span>`;
       return;
     }
-    strip.innerHTML = keys.map((k, i) => `<span class="chip ${i === currentIndex ? "current" : ""}">${esc(k)}</span>`).join("");
+    strip.innerHTML = keys.map((k, i) =>
+      `${i ? `<span class="sep">→</span>` : ""}<span class="node-chip ${i === currentIndex ? "hit" : ""}">${esc(k)}</span>`
+    ).join("");
   }
 
   function runInorder() {
@@ -543,22 +576,22 @@ const OrderFlow = (() => {
       const res = await api(`/api/orders/${encodeURIComponent(id)}`);
       const key = Number(id);
       if (res.location === "queue") {
-        setTrace(`<span class="mono">#${key}</span> is still pending at queue position ${res.queue_position}. It is not in the BST until it is dequeued.`, true);
+        setTrace(`<span class="tnum">#${key}</span> is still pending at queue position ${res.queue_position}. It is not in the BST until it is dequeued.`, true);
         return;
       }
       highlightPath(res.bst_path, res.found ? key : null);
-      const pathText = res.bst_path.map((k) => `<span class="mono">${k}</span>`).join(" → ");
+      const pathText = res.bst_path.map((k) => `<span class="tnum">${k}</span>`).join(" → ");
       if (insertedNote && res.found) {
         const parent = res.bst_path[res.bst_path.length - 2];
         setTrace(parent === undefined
-          ? `Dequeued <span class="mono">#${key}</span> and inserted it as the root.`
-          : `Dequeued <span class="mono">#${key}</span> and inserted it: ${pathText}, placed as the ${key < parent ? "left" : "right"} child of <span class="mono">${parent}</span>.`);
+          ? `Dequeued <span class="tnum">#${key}</span> and inserted it as the root.`
+          : `Dequeued <span class="tnum">#${key}</span> and inserted it: ${pathText}, placed as the ${key < parent ? "left" : "right"} child of <span class="tnum">${parent}</span>.`);
         tree.nodes.get(key)?.classList.add("just-added");
       } else if (res.found) {
-        setTrace(`Found <span class="mono">#${key}</span> after ${res.bst_path.length} comparison${res.bst_path.length === 1 ? "" : "s"}: ${pathText}`);
+        setTrace(`Found <span class="tnum">#${key}</span> after ${res.bst_path.length} comparison${res.bst_path.length === 1 ? "" : "s"}: ${pathText}`);
       } else {
         setTrace(res.bst_path.length
-          ? `<span class="mono">#${key}</span> is not in the tree. Search path: ${pathText} → empty subtree.`
+          ? `<span class="tnum">#${key}</span> is not in the tree. Search path: ${pathText} → empty subtree.`
           : "The tree is empty.", true);
       }
     } catch (err) {
@@ -579,12 +612,28 @@ const OrderFlow = (() => {
     renderQueue(state.queue, lastOp);
     tree.inorder = state.inorder;
     renderTree(state.tree);
+
+    // re-fit the drawing when the window size changes
+    let lastWidth = $("#tree-wrap").clientWidth;
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const w = $("#tree-wrap").clientWidth;
+        if (w === lastWidth) return;
+        lastWidth = w;
+        clearTreeHighlight();
+        renderTree(state.tree);
+        renderInorderStrip([]);
+        setTrace("");
+      }, 150);
+    });
     renderInorderStrip([]);
     $("#inorder-btn").disabled = state.inorder.length === 0;
     $("#tree-meta").innerHTML = `
-      <span><span class="muted">Nodes</span> <span class="mono">${state.tree_size}</span></span>
-      <span><span class="muted">Height</span> <span class="mono">${state.tree_height}</span></span>
-      <span><span class="muted">Root</span> <span class="mono">${state.root ?? "—"}</span></span>`;
+      <span>Nodes <span class="tnum">${state.tree_size}</span></span>
+      <span>Height <span class="tnum">${state.tree_height}</span></span>
+      <span>Root <span class="tnum">${state.root ?? "—"}</span></span>`;
 
     $("#inorder-btn").addEventListener("click", runInorder);
     $("#tree-reset").addEventListener("click", () => {
@@ -602,7 +651,7 @@ const OrderFlow = (() => {
     if (lastOp && lastOp.type === "dequeue") {
       findInTree(lastOp.id, { insertedNote: true, quiet: true });
     } else if (lastOp && lastOp.type === "enqueue") {
-      setTrace(`Enqueued <span class="mono">#${lastOp.id}</span> at the rear of the queue.`);
+      setTrace(`Enqueued <span class="tnum">#${lastOp.id}</span> at the rear of the queue.`);
     } else if (find) {
       $("#tree-search-id").value = find;
       findInTree(find);
@@ -621,6 +670,7 @@ const OrderFlow = (() => {
     initCreateForm();
     initActions();
     initSidebar();
+    initShortcuts();
     showPendingToast();
   });
 

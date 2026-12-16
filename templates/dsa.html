@@ -7,8 +7,8 @@
 <section class="card">
   <div class="card-head">
     <div>
-      <h2>Queue · pending orders</h2>
-      <p class="muted small">FIFO: enqueue adds at the rear, dequeue removes from the front. Both are O(1).</p>
+      <h2>Queue<span class="card-sub">pending orders</span></h2>
+      <p class="muted small">First in, first out. Enqueue at the rear, dequeue from the front, both O(1).</p>
     </div>
     <div class="btn-group">
       <button class="btn" data-open-modal="create-modal">Enqueue order</button>
@@ -19,16 +19,24 @@
     <div class="qviz" id="qviz"></div>
   </div>
   <div class="dsa-notes">
-    <div><span class="op op-enqueue">ENQUEUE</span> <code>items.append(order)</code>: the new order becomes the rear.</div>
-    <div><span class="op op-dequeue">DEQUEUE</span> <code>order = items[front]; front += 1</code>: the front order leaves and moves into the BST.</div>
+    <div class="dsa-note">
+      <strong><span class="dot dot-pending"></span>Enqueue</strong>
+      <code>items.append(order)</code>
+      <div>A new order is added after the current rear and becomes the new rear.</div>
+    </div>
+    <div class="dsa-note">
+      <strong><span class="dot dot-processed"></span>Dequeue</strong>
+      <code>order = items[front]; front += 1</code>
+      <div>The order at the front leaves the queue and is inserted into the BST below.</div>
+    </div>
   </div>
 </section>
 
 <section class="card">
   <div class="card-head">
     <div>
-      <h2>Binary Search Tree · processed orders</h2>
-      <p class="muted small">Key = Order ID. Smaller keys go left, larger keys go right.</p>
+      <h2>Binary Search Tree<span class="card-sub">processed orders</span></h2>
+      <p class="muted small">Keyed by Order ID. Smaller keys go to the left subtree, larger keys to the right.</p>
     </div>
     <div class="meta-row" id="tree-meta"></div>
   </div>
@@ -51,7 +59,7 @@
   </div>
 
   <div class="inorder">
-    <div class="inorder-label">Inorder output <span class="muted">(Left → Root → Right)</span></div>
+    <div class="inorder-label">Inorder output <span class="muted">· left subtree, node, right subtree</span></div>
     <div class="inorder-strip" id="inorder-strip"></div>
   </div>
 </section>
