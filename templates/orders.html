@@ -1,12 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Orders{% endblock %}
 {% block heading %}Orders{% endblock %}
-{% block subtitle %}Every order on record, newest first{% endblock %}
+{% block subtitle %}Every order on record, newest first. New orders join the pending queue automatically.{% endblock %}
 
 {% block content %}
 <section class="card">
   <form class="toolbar" method="get" action="{{ url_for('orders') }}" id="filter-form">
     <div class="search-input">
+      <svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/></svg>
       <input type="search" name="q" value="{{ q }}" placeholder="Search by order ID, customer or product" aria-label="Search orders">
       {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
     </div>
@@ -21,18 +22,18 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Total amount</th><th>Status</th><th>Date created</th></tr>
+        <tr><th>Order</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Total amount</th><th>Status</th><th>Date created</th></tr>
       </thead>
       <tbody>
       {% for o in orders %}
         <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
-          <td class="mono">#{{ o.order_id }}</td>
+          <td><span class="id">{{ o.order_id }}</span></td>
           <td>{{ o.customer_name }}</td>
-          <td class="truncate">{{ o.product_name }}</td>
-          <td class="num mono">{{ o.quantity }}</td>
-          <td class="num mono">{{ o.total_amount|inr }}</td>
+          <td class="sub truncate">{{ o.product_name }}</td>
+          <td class="num">{{ o.quantity }}</td>
+          <td class="num">{{ o.total_amount|inr }}</td>
           <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}</span></td>
-          <td class="muted nowrap">{{ o.created_at|dt }}</td>
+          <td class="muted">{{ o.created_at|dt }}</td>
         </tr>
       {% endfor %}
       </tbody>

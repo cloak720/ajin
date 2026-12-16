@@ -4,27 +4,29 @@
 {% block subtitle %}First in, first out: orders are processed in the order they arrived{% endblock %}
 
 {% block content %}
-<section class="stats stats-3">
-  <div class="stat">
-    <span class="stat-label">Queue length</span>
-    <span class="stat-value">{{ pending|length }}</span>
-    <span class="stat-note">{{ stats.pending_value|inr }} in pending orders</span>
-  </div>
-  <div class="stat">
-    <span class="stat-label">Front (next out)</span>
-    <span class="stat-value mono">{{ '#' ~ next_order.order_id if next_order else '—' }}</span>
-    <span class="stat-note">{{ next_order.customer_name if next_order else 'Queue is empty' }}</span>
-  </div>
-  <div class="stat">
-    <span class="stat-label">Rear (last in)</span>
-    <span class="stat-value mono">{{ '#' ~ rear_order.order_id if rear_order else '—' }}</span>
-    <span class="stat-note">{{ rear_order.customer_name if rear_order else 'Queue is empty' }}</span>
+<section class="card">
+  <div class="kpi-row three">
+    <div class="kpi">
+      <div class="kpi-label">Queue length</div>
+      <div class="kpi-value">{{ pending|length }}</div>
+      <div class="kpi-note">{{ stats.pending_value|inr }} in pending orders</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="dot dot-processed"></span>Front · next out</div>
+      <div class="kpi-value">{% if next_order %}<span class="id">{{ next_order.order_id }}</span>{% else %}—{% endif %}</div>
+      <div class="kpi-note">{{ next_order.customer_name if next_order else 'Queue is empty' }}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="dot dot-pending"></span>Rear · last in</div>
+      <div class="kpi-value">{% if rear_order %}<span class="id">{{ rear_order.order_id }}</span>{% else %}—{% endif %}</div>
+      <div class="kpi-note">{{ rear_order.customer_name if rear_order else 'Queue is empty' }}</div>
+    </div>
   </div>
 </section>
 
 <section class="card">
   <div class="card-head">
-    <h2>Orders waiting</h2>
+    <h2>Orders waiting<span class="card-sub">in processing order</span></h2>
     <div class="btn-group">
       <button class="btn" data-action="view-next" {{ 'disabled' if not pending }}>View next order</button>
       <button class="btn btn-primary" data-action="process-next" {{ 'disabled' if not pending }}>Process next order</button>
@@ -35,17 +37,17 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Position</th><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Time placed</th><th></th></tr>
+        <tr><th>Position</th><th>Order</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Time placed</th><th></th></tr>
       </thead>
       <tbody>
       {% for o in pending %}
         <tr class="row-link {{ 'row-front' if loop.first }}" data-href="{{ url_for('search_page', id=o.order_id) }}">
-          <td><span class="pos mono">{{ loop.index }}</span></td>
-          <td class="mono">#{{ o.order_id }}</td>
+          <td><span class="pos">{{ loop.index }}</span></td>
+          <td><span class="id">{{ o.order_id }}</span></td>
           <td>{{ o.customer_name }}</td>
-          <td class="truncate">{{ o.product_name }}</td>
-          <td class="num mono">{{ o.total_amount|inr }}</td>
-          <td class="muted nowrap">{{ o.created_at|dt }}</td>
+          <td class="sub truncate">{{ o.product_name }}</td>
+          <td class="num">{{ o.total_amount|inr }}</td>
+          <td class="muted">{{ o.created_at|dt }}</td>
           <td class="end">
             {% if loop.first %}<span class="tag tag-accent">Front</span>{% endif %}
             {% if loop.last %}<span class="tag">Rear</span>{% endif %}

@@ -1,51 +1,70 @@
 {% extends "base.html" %}
 {% block title %}Overview{% endblock %}
 {% block heading %}Overview{% endblock %}
-{% block subtitle %}Live summary of the order pipeline{% endblock %}
+{% block subtitle %}Where every order stands right now{% endblock %}
+{% block actions %}
+  <a class="btn" href="{{ url_for('queue_page') }}">Open queue</a>
+{% endblock %}
 
 {% block content %}
-<section class="stats">
-  <div class="stat">
-    <span class="stat-label">Total orders</span>
-    <span class="stat-value">{{ stats.total_orders }}</span>
-    <span class="stat-note">Queue + processed records</span>
+{% set total = stats.total_orders %}
+<section class="card">
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="kpi-label">Total orders</div>
+      <div class="kpi-value">{{ total }}</div>
+      <div class="kpi-note">Pending and processed</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="dot dot-pending"></span>Pending</div>
+      <div class="kpi-value">{{ stats.pending_orders }}</div>
+      <div class="kpi-note">{{ stats.pending_value|inr }} waiting in queue</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label"><span class="dot dot-processed"></span>Processed</div>
+      <div class="kpi-value">{{ stats.processed_orders }}</div>
+      <div class="kpi-note">Stored in BST, height {{ stats.tree_height }}</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Total revenue</div>
+      <div class="kpi-value">{{ stats.total_revenue|inr }}</div>
+      <div class="kpi-note">From processed orders</div>
+    </div>
   </div>
-  <div class="stat">
-    <span class="stat-label">Pending orders</span>
-    <span class="stat-value">{{ stats.pending_orders }}</span>
-    <span class="stat-note">{{ stats.pending_value|inr }} awaiting processing</span>
+  {% if total %}
+  <div class="split">
+    <span class="split-title">Order pipeline</span>
+    <div class="split-bar" role="img" aria-label="{{ stats.processed_orders }} processed, {{ stats.pending_orders }} pending">
+      {% if stats.processed_orders %}<span class="seg-processed" style="width: {{ (stats.processed_orders / total * 100)|round(2) }}%"></span>{% endif %}
+      {% if stats.pending_orders %}<span class="seg-pending" style="width: {{ (stats.pending_orders / total * 100)|round(2) }}%"></span>{% endif %}
+    </div>
+    <div class="split-legend">
+      <span><span class="dot dot-processed"></span><span class="tnum">{{ (stats.processed_orders / total * 100)|round|int }}%</span> processed</span>
+      <span><span class="dot dot-pending"></span><span class="tnum">{{ (stats.pending_orders / total * 100)|round|int }}%</span> pending</span>
+    </div>
   </div>
-  <div class="stat">
-    <span class="stat-label">Processed orders</span>
-    <span class="stat-value">{{ stats.processed_orders }}</span>
-    <span class="stat-note">BST nodes · height {{ stats.tree_height }}</span>
-  </div>
-  <div class="stat">
-    <span class="stat-label">Total revenue</span>
-    <span class="stat-value">{{ stats.total_revenue|inr }}</span>
-    <span class="stat-note">From processed orders only</span>
-  </div>
+  {% endif %}
 </section>
 
 <div class="grid-main">
   <section class="card">
     <div class="card-head">
       <h2>Recent orders</h2>
-      <a class="link" href="{{ url_for('orders') }}">View all</a>
+      <a class="link" href="{{ url_for('orders') }}">View all orders</a>
     </div>
     {% if recent_orders %}
     <div class="table-wrap">
       <table class="table">
-        <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Status</th><th>Created</th></tr></thead>
+        <thead><tr><th>Order</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Status</th><th>Created</th></tr></thead>
         <tbody>
         {% for o in recent_orders %}
           <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
-            <td class="mono">#{{ o.order_id }}</td>
+            <td><span class="id">{{ o.order_id }}</span></td>
             <td>{{ o.customer_name }}</td>
-            <td class="truncate">{{ o.product_name }}</td>
-            <td class="num mono">{{ o.total_amount|inr }}</td>
+            <td class="sub truncate">{{ o.product_name }}</td>
+            <td class="num">{{ o.total_amount|inr }}</td>
             <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}</span></td>
-            <td class="muted nowrap">{{ o.created_at|dt }}</td>
+            <td class="muted">{{ o.created_at|dt }}</td>
           </tr>
         {% endfor %}
         </tbody>
@@ -56,19 +75,23 @@
     {% endif %}
   </section>
 
-  <section class="card next-card">
-    <div class="card-head"><h2>Next order to process</h2><span class="tag">Queue front</span></div>
+  <section class="card">
+    <div class="card-head"><h2>Next to process</h2><span class="tag tag-accent">Queue front</span></div>
     {% if next_order %}
       <div class="next-body">
-        <div class="next-id mono">#{{ next_order.order_id }}</div>
-        <dl class="kv">
-          <dt>Customer</dt><dd>{{ next_order.customer_name }}</dd>
-          <dt>Product</dt><dd>{{ next_order.product_name }}</dd>
-          <dt>Quantity</dt><dd>{{ next_order.quantity }}</dd>
-          <dt>Amount</dt><dd class="mono">{{ next_order.total_amount|inr }}</dd>
+        <div class="next-top">
+          <span class="id next-id">{{ next_order.order_id }}</span>
+          <span class="badge badge-pending">Pending</span>
+        </div>
+        <div class="next-line">{{ next_order.customer_name }}
+          <span class="secondary">{{ next_order.product_name }} × {{ next_order.quantity }}</span>
+        </div>
+        <dl class="kv kv-divided">
+          <dt>Amount</dt><dd class="tnum">{{ next_order.total_amount|inr }}</dd>
           <dt>Placed</dt><dd>{{ next_order.created_at|dt }}</dd>
+          <dt>Behind it</dt><dd>{{ stats.pending_orders - 1 }} order{{ '' if stats.pending_orders - 1 == 1 else 's' }}</dd>
         </dl>
-        <button class="btn btn-primary btn-block" data-action="process-next">Process next order</button>
+        <button class="btn btn-primary btn-block" data-action="process-next">Process order</button>
       </div>
     {% else %}
       <div class="empty">The queue is empty. Nothing is waiting to be processed.</div>
@@ -79,23 +102,22 @@
 <div class="grid-split">
   <section class="card">
     <div class="card-head">
-      <h2>Processing queue</h2>
+      <h2>Processing queue<span class="card-sub">first in, first out</span></h2>
       <a class="link" href="{{ url_for('queue_page') }}">Open queue</a>
     </div>
     {% if queue_preview %}
       <ol class="queue-list">
         {% for o in queue_preview %}
         <li>
-          <span class="pos mono">{{ loop.index }}</span>
-          <span class="mono">#{{ o.order_id }}</span>
-          <span class="truncate grow">{{ o.customer_name }}</span>
-          <span class="mono muted">{{ o.total_amount|inr }}</span>
-          {% if loop.first %}<span class="tag tag-accent">Front</span>{% endif %}
+          <span class="pos">{{ loop.index }}</span>
+          <span class="id">{{ o.order_id }}</span>
+          <span class="truncate grow secondary">{{ o.customer_name }}</span>
+          <span class="tnum">{{ o.total_amount|inr }}</span>
         </li>
         {% endfor %}
       </ol>
       {% if stats.pending_orders > queue_preview|length %}
-        <p class="list-more">+ {{ stats.pending_orders - queue_preview|length }} more in queue</p>
+        <p class="list-more">{{ stats.pending_orders - queue_preview|length }} more waiting behind these</p>
       {% endif %}
     {% else %}
       <div class="empty">No pending orders.</div>
@@ -103,14 +125,16 @@
   </section>
 
   <section class="card">
-    <div class="card-head"><h2>Processing activity</h2></div>
+    <div class="card-head"><h2>Activity</h2></div>
     {% if activity %}
       <ul class="activity">
         {% for a in activity %}
-        <li>
-          <span class="op op-{{ a.action|lower }}">{{ a.action }}</span>
-          <span class="grow">{{ a.message }}</span>
-          <span class="muted nowrap mono small">{{ a.created_at|dt('time') }}</span>
+        <li class="{{ a.action|lower }}">
+          <div class="grow">
+            <div class="act-title">{{ 'Order placed' if a.action == 'ENQUEUE' else 'Order processed' }}</div>
+            <div class="act-text">{{ a.message }}</div>
+          </div>
+          <span class="act-time">{{ a.created_at|dt('time') }}</span>
         </li>
         {% endfor %}
       </ul>

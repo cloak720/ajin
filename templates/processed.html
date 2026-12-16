@@ -6,11 +6,11 @@
 {% block content %}
 <section class="card">
   <div class="card-head">
-    <h2>Ascending by Order ID</h2>
+    <h2>Ascending by Order ID<span class="card-sub">inorder traversal output</span></h2>
     <div class="meta-row">
-      <span><span class="muted">Nodes</span> <span class="mono">{{ stats.processed_orders }}</span></span>
-      <span><span class="muted">Height</span> <span class="mono">{{ stats.tree_height }}</span></span>
-      <span><span class="muted">Traversal</span> <span class="mono">Left → Root → Right</span></span>
+      <span>Nodes <span class="tnum">{{ stats.processed_orders }}</span></span>
+      <span>Height <span class="tnum">{{ stats.tree_height }}</span></span>
+      <span>Traversal <span class="tnum">Left → Root → Right</span></span>
     </div>
   </div>
 
@@ -18,23 +18,23 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Amount</th><th>Status</th><th>Processed at</th></tr>
+        <tr><th>Order</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Amount</th><th>Status</th><th>Processed at</th></tr>
       </thead>
       <tbody>
       {% for o in orders %}
         <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
-          <td class="mono">#{{ o.order_id }}</td>
+          <td><span class="id">{{ o.order_id }}</span></td>
           <td>{{ o.customer_name }}</td>
-          <td class="truncate">{{ o.product_name }}</td>
-          <td class="num mono">{{ o.quantity }}</td>
-          <td class="num mono">{{ o.total_amount|inr }}</td>
+          <td class="sub truncate">{{ o.product_name }}</td>
+          <td class="num">{{ o.quantity }}</td>
+          <td class="num">{{ o.total_amount|inr }}</td>
           <td><span class="badge badge-processed">{{ o.status }}</span></td>
-          <td class="muted nowrap">{{ o.processed_at|dt }}</td>
+          <td class="muted">{{ o.processed_at|dt }}</td>
         </tr>
       {% endfor %}
       </tbody>
       <tfoot>
-        <tr><td colspan="4">Total revenue</td><td class="num mono">{{ stats.total_revenue|inr }}</td><td colspan="2"></td></tr>
+        <tr><td colspan="4">Total revenue</td><td class="num">{{ stats.total_revenue|inr }}</td><td colspan="2"></td></tr>
       </tfoot>
     </table>
   </div>
