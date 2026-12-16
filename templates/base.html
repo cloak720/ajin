@@ -43,8 +43,10 @@
     </nav>
 
     <div class="sidebar-foot">
-      <div class="foot-row"><span>Queue</span><span class="mono">FIFO</span></div>
-      <div class="foot-row"><span>Records</span><span class="mono">BST · SQLite</span></div>
+      <div class="foot-title">Live structures</div>
+      <div class="foot-row"><span>Queue length</span><span class="foot-val">{{ nav_queue_length }}</span></div>
+      <div class="foot-row"><span>BST nodes</span><span class="foot-val">{{ nav_tree_size }}</span></div>
+      <div class="foot-row"><span>BST height</span><span class="foot-val">{{ nav_tree_height }}</span></div>
     </div>
   </aside>
   <div class="sidebar-scrim" id="sidebar-scrim"></div>
@@ -52,17 +54,25 @@
   <div class="main">
     <header class="topbar">
       <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation">{{ icon('menu') }}</button>
-      <div class="topbar-title">
-        <h1>{% block heading %}{% endblock %}</h1>
-        <p class="subtitle">{% block subtitle %}{% endblock %}</p>
-      </div>
-      <div class="topbar-actions">
-        {% block actions %}{% endblock %}
-        <button class="btn btn-primary" data-open-modal="create-modal">{{ icon('plus') }}<span>New order</span></button>
-      </div>
+      <div class="crumbs"><span class="crumb-root">OrderFlow</span><span class="crumb-sep">/</span><span class="crumb-current">{% if not_found %}Not found{% else %}{{ self.heading() }}{% endif %}</span></div>
+      <form class="lookup" action="{{ url_for('search_page') }}" method="get" role="search">
+        {{ icon('search') }}
+        <input name="id" inputmode="numeric" maxlength="5" placeholder="Order ID" aria-label="Jump to order by ID" autocomplete="off">
+        <kbd>/</kbd>
+      </form>
+      <button class="btn btn-primary" data-open-modal="create-modal">{{ icon('plus') }}<span>New order</span></button>
     </header>
 
     <main class="content">
+      {% if not not_found %}
+      <div class="page-head">
+        <div>
+          <h1>{% block heading %}{% endblock %}</h1>
+          <p class="subtitle">{% block subtitle %}{% endblock %}</p>
+        </div>
+        <div class="page-actions">{% block actions %}{% endblock %}</div>
+      </div>
+      {% endif %}
       {% if not_found %}
         <div class="card empty-state">
           <h2>Page not found</h2>

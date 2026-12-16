@@ -48,14 +48,18 @@ def format_datetime(value, style="full"):
         return "—"
     moment = datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
     if style == "time":
-        return moment.strftime("%H:%M:%S")
+        return moment.strftime("%H:%M")
     return moment.strftime("%d %b %Y, %H:%M")
 
 
 @app.context_processor
 def inject_globals():
-    # queue length shown next to "Pending Queue" in the sidebar
-    return {"nav_queue_length": len(manager.queue)}
+    # live numbers shown in the sidebar
+    return {
+        "nav_queue_length": len(manager.queue),
+        "nav_tree_size": len(manager.tree),
+        "nav_tree_height": manager.tree.height(),
+    }
 
 
 # ---------------------------------------------------------------------
