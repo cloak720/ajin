@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Order Search{% endblock %}
+{% block heading %}Order Search{% endblock %}
+{% block subtitle %}Looks in the pending queue, then searches the BST of processed orders{% endblock %}
+
+{% block content %}
+<section class="card search-card">
+  <form id="search-form" class="search-row" novalidate>
+    <label for="search-id" class="sr-only">Order ID</label>
+    <input id="search-id" name="id" inputmode="numeric" maxlength="5" placeholder="Enter an Order ID, e.g. 48213" autocomplete="off">
+    <button class="btn btn-primary" type="submit">Search</button>
+  </form>
+  <p class="field-error" id="search-error"></p>
+</section>
+
+<div id="search-result"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>OrderFlow.initSearchPage();</script>
+{% endblock %}

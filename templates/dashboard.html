@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Overview{% endblock %}
+{% block subtitle %}Live summary of the order pipeline{% endblock %}
+
+{% block content %}
+<section class="stats">
+  <div class="stat">
+    <span class="stat-label">Total orders</span>
+    <span class="stat-value">{{ stats.total_orders }}</span>
+    <span class="stat-note">Queue + processed records</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Pending orders</span>
+    <span class="stat-value">{{ stats.pending_orders }}</span>
+    <span class="stat-note">{{ stats.pending_value|inr }} awaiting processing</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Processed orders</span>
+    <span class="stat-value">{{ stats.processed_orders }}</span>
+    <span class="stat-note">BST nodes · height {{ stats.tree_height }}</span>
+  </div>
+  <div class="stat">
+    <span class="stat-label">Total revenue</span>
+    <span class="stat-value">{{ stats.total_revenue|inr }}</span>
+    <span class="stat-note">From processed orders only</span>
+  </div>
+</section>
+
+<div class="grid-main">
+  <section class="card">
+    <div class="card-head">
+      <h2>Recent orders</h2>
+      <a class="link" href="{{ url_for('orders') }}">View all</a>
+    </div>
+    {% if recent_orders %}
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Amount</th><th>Status</th><th>Created</th></tr></thead>
+        <tbody>
+        {% for o in recent_orders %}
+          <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
+            <td class="mono">#{{ o.order_id }}</td>
+            <td>{{ o.customer_name }}</td>
+            <td class="truncate">{{ o.product_name }}</td>
+            <td class="num mono">{{ o.total_amount|inr }}</td>
+            <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}</span></td>
+            <td class="muted nowrap">{{ o.created_at|dt }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty">No orders yet. Use <strong>New order</strong> to place the first one.</div>
+    {% endif %}
+  </section>
+
+  <section class="card next-card">
+    <div class="card-head"><h2>Next order to process</h2><span class="tag">Queue front</span></div>
+    {% if next_order %}
+      <div class="next-body">
+        <div class="next-id mono">#{{ next_order.order_id }}</div>
+        <dl class="kv">
+          <dt>Customer</dt><dd>{{ next_order.customer_name }}</dd>
+          <dt>Product</dt><dd>{{ next_order.product_name }}</dd>
+          <dt>Quantity</dt><dd>{{ next_order.quantity }}</dd>
+          <dt>Amount</dt><dd class="mono">{{ next_order.total_amount|inr }}</dd>
+          <dt>Placed</dt><dd>{{ next_order.created_at|dt }}</dd>
+        </dl>
+        <button class="btn btn-primary btn-block" data-action="process-next">Process next order</button>
+      </div>
+    {% else %}
+      <div class="empty">The queue is empty. Nothing is waiting to be processed.</div>
+    {% endif %}
+  </section>
+</div>
+
+<div class="grid-split">
+  <section class="card">
+    <div class="card-head">
+      <h2>Processing queue</h2>
+      <a class="link" href="{{ url_for('queue_page') }}">Open queue</a>
+    </div>
+    {% if queue_preview %}
+      <ol class="queue-list">
+        {% for o in queue_preview %}
+        <li>
+          <span class="pos mono">{{ loop.index }}</span>
+          <span class="mono">#{{ o.order_id }}</span>
+          <span class="truncate grow">{{ o.customer_name }}</span>
+          <span class="mono muted">{{ o.total_amount|inr }}</span>
+          {% if loop.first %}<span class="tag tag-accent">Front</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+      {% if stats.pending_orders > queue_preview|length %}
+        <p class="list-more">+ {{ stats.pending_orders - queue_preview|length }} more in queue</p>
+      {% endif %}
+    {% else %}
+      <div class="empty">No pending orders.</div>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Processing activity</h2></div>
+    {% if activity %}
+      <ul class="activity">
+        {% for a in activity %}
+        <li>
+          <span class="op op-{{ a.action|lower }}">{{ a.action }}</span>
+          <span class="grow">{{ a.message }}</span>
+          <span class="muted nowrap mono small">{{ a.created_at|dt('time') }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <div class="empty">No activity recorded yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

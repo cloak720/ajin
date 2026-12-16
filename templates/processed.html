@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Processed Orders{% endblock %}
+{% block heading %}Processed Orders{% endblock %}
+{% block subtitle %}Read from the Binary Search Tree with an inorder traversal{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>Ascending by Order ID</h2>
+    <div class="meta-row">
+      <span><span class="muted">Nodes</span> <span class="mono">{{ stats.processed_orders }}</span></span>
+      <span><span class="muted">Height</span> <span class="mono">{{ stats.tree_height }}</span></span>
+      <span><span class="muted">Traversal</span> <span class="mono">Left → Root → Right</span></span>
+    </div>
+  </div>
+
+  {% if orders %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Amount</th><th>Status</th><th>Processed at</th></tr>
+      </thead>
+      <tbody>
+      {% for o in orders %}
+        <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
+          <td class="mono">#{{ o.order_id }}</td>
+          <td>{{ o.customer_name }}</td>
+          <td class="truncate">{{ o.product_name }}</td>
+          <td class="num mono">{{ o.quantity }}</td>
+          <td class="num mono">{{ o.total_amount|inr }}</td>
+          <td><span class="badge badge-processed">{{ o.status }}</span></td>
+          <td class="muted nowrap">{{ o.processed_at|dt }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="4">Total revenue</td><td class="num mono">{{ stats.total_revenue|inr }}</td><td colspan="2"></td></tr>
+      </tfoot>
+    </table>
+  </div>
+  <div class="table-foot">Rows come straight from the inorder traversal, so they are in ascending order without any sorting step.</div>
+  {% else %}
+    <div class="empty">No orders have been processed yet. Process an order from the <a class="link" href="{{ url_for('queue_page') }}">pending queue</a>.</div>
+  {% endif %}
+</section>
+{% endblock %}

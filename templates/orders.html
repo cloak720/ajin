@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block heading %}Orders{% endblock %}
+{% block subtitle %}Every order on record, newest first{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form class="toolbar" method="get" action="{{ url_for('orders') }}" id="filter-form">
+    <div class="search-input">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search by order ID, customer or product" aria-label="Search orders">
+      {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    </div>
+    <nav class="segmented" aria-label="Filter by status">
+      <a href="{{ url_for('orders', q=q or None) }}" class="{{ 'on' if not status }}">All <span class="seg-count">{{ stats.total_orders }}</span></a>
+      <a href="{{ url_for('orders', q=q or None, status='Pending') }}" class="{{ 'on' if status == 'Pending' }}">Pending <span class="seg-count">{{ stats.pending_orders }}</span></a>
+      <a href="{{ url_for('orders', q=q or None, status='Processed') }}" class="{{ 'on' if status == 'Processed' }}">Processed <span class="seg-count">{{ stats.processed_orders }}</span></a>
+    </nav>
+  </form>
+
+  {% if orders %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Order ID</th><th>Customer</th><th>Product</th><th class="num">Qty</th><th class="num">Total amount</th><th>Status</th><th>Date created</th></tr>
+      </thead>
+      <tbody>
+      {% for o in orders %}
+        <tr class="row-link" data-href="{{ url_for('search_page', id=o.order_id) }}">
+          <td class="mono">#{{ o.order_id }}</td>
+          <td>{{ o.customer_name }}</td>
+          <td class="truncate">{{ o.product_name }}</td>
+          <td class="num mono">{{ o.quantity }}</td>
+          <td class="num mono">{{ o.total_amount|inr }}</td>
+          <td><span class="badge badge-{{ o.status|lower }}">{{ o.status }}</span></td>
+          <td class="muted nowrap">{{ o.created_at|dt }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-foot">Showing {{ orders|length }} order{{ '' if orders|length == 1 else 's' }}{% if q %} matching “{{ q }}”{% endif %}</div>
+  {% else %}
+    <div class="empty">
+      {% if q or status %}No orders match these filters. <a class="link" href="{{ url_for('orders') }}">Clear filters</a>
+      {% else %}No orders yet. Use <strong>New order</strong> to place the first one.{% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

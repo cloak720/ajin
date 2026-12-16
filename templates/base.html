@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}OrderFlow{% endblock %} · OrderFlow</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230f766e'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+{% macro icon(name) -%}
+<svg class="icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if name == 'overview' -%}<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/>
+{%- elif name == 'orders' -%}<path d="M5 3h10v14H5z"/><path d="M8 7h4M8 10h4M8 13h2"/>
+{%- elif name == 'queue' -%}<rect x="2" y="7" width="4" height="6" rx="1"/><rect x="8" y="7" width="4" height="6" rx="1"/><rect x="14" y="7" width="4" height="6" rx="1"/>
+{%- elif name == 'processed' -%}<circle cx="10" cy="10" r="7"/><path d="M7 10.2l2 2 4-4.4"/>
+{%- elif name == 'search' -%}<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/>
+{%- elif name == 'dsa' -%}<circle cx="10" cy="4.5" r="2"/><circle cx="5" cy="15.5" r="2"/><circle cx="15" cy="15.5" r="2"/><path d="M8.8 6.2L6.1 13.8M11.2 6.2l2.7 7.6"/>
+{%- elif name == 'plus' -%}<path d="M10 4v12M4 10h12"/>
+{%- elif name == 'menu' -%}<path d="M3 6h14M3 10h14M3 14h14"/>
+{%- endif -%}
+</svg>
+{%- endmacro %}
+
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">ORDERFLOW</span>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-label">Operations</div>
+      <a href="{{ url_for('overview') }}" class="nav-item {{ 'active' if page == 'overview' }}">{{ icon('overview') }}<span>Overview</span></a>
+      <a href="{{ url_for('orders') }}" class="nav-item {{ 'active' if page == 'orders' }}">{{ icon('orders') }}<span>Orders</span></a>
+      <a href="{{ url_for('queue_page') }}" class="nav-item {{ 'active' if page == 'queue' }}">{{ icon('queue') }}<span>Pending Queue</span>
+        {% if nav_queue_length %}<span class="nav-count">{{ nav_queue_length }}</span>{% endif %}</a>
+      <a href="{{ url_for('processed') }}" class="nav-item {{ 'active' if page == 'processed' }}">{{ icon('processed') }}<span>Processed Orders</span></a>
+      <a href="{{ url_for('search_page') }}" class="nav-item {{ 'active' if page == 'search' }}">{{ icon('search') }}<span>Order Search</span></a>
+
+      <div class="nav-label">Internals</div>
+      <a href="{{ url_for('dsa') }}" class="nav-item {{ 'active' if page == 'dsa' }}">{{ icon('dsa') }}<span>DSA Architecture</span></a>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="foot-row"><span>Queue</span><span class="mono">FIFO</span></div>
+      <div class="foot-row"><span>Records</span><span class="mono">BST · SQLite</span></div>
+    </div>
+  </aside>
+  <div class="sidebar-scrim" id="sidebar-scrim"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open navigation">{{ icon('menu') }}</button>
+      <div class="topbar-title">
+        <h1>{% block heading %}{% endblock %}</h1>
+        <p class="subtitle">{% block subtitle %}{% endblock %}</p>
+      </div>
+      <div class="topbar-actions">
+        {% block actions %}{% endblock %}
+        <button class="btn btn-primary" data-open-modal="create-modal">{{ icon('plus') }}<span>New order</span></button>
+      </div>
+    </header>
+
+    <main class="content">
+      {% if not_found %}
+        <div class="card empty-state">
+          <h2>Page not found</h2>
+          <p>The page you were looking for does not exist.</p>
+          <a class="btn" href="{{ url_for('overview') }}">Back to overview</a>
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<!-- Create order -->
+<div class="modal" id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title" hidden>
+  <div class="modal-dialog">
+    <form id="create-form" novalidate>
+      <div class="modal-head">
+        <div>
+          <h2 id="create-title">New order</h2>
+          <p class="muted">The order is added to the rear of the pending queue.</p>
+        </div>
+        <button type="button" class="icon-btn" data-close-modal aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="f-order-id">Order ID <span class="optional">optional</span></label>
+          <input id="f-order-id" name="order_id" inputmode="numeric" maxlength="5" placeholder="Leave blank to generate">
+          <p class="field-error" data-error-for="order_id"></p>
+        </div>
+        <div class="field">
+          <label for="f-customer">Customer name</label>
+          <input id="f-customer" name="customer_name" maxlength="60" required autocomplete="off">
+          <p class="field-error" data-error-for="customer_name"></p>
+        </div>
+        <div class="field">
+          <label for="f-product">Product</label>
+          <input id="f-product" name="product_name" maxlength="80" required autocomplete="off">
+          <p class="field-error" data-error-for="product_name"></p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="f-qty">Quantity</label>
+            <input id="f-qty" name="quantity" type="number" min="1" max="1000" step="1" required>
+            <p class="field-error" data-error-for="quantity"></p>
+          </div>
+          <div class="field">
+            <label for="f-amount">Total amount (₹)</label>
+            <input id="f-amount" name="total_amount" type="number" min="0.01" step="0.01" required>
+            <p class="field-error" data-error-for="total_amount"></p>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" data-close-modal>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="create-submit">Place order</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Order details (filled by JS) -->
+<div class="modal" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title" hidden>
+  <div class="modal-dialog">
+    <div class="modal-head">
+      <div>
+        <h2 id="detail-title">Order details</h2>
+        <p class="muted" id="detail-sub"></p>
+      </div>
+      <button type="button" class="icon-btn" data-close-modal aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body" id="detail-body"></div>
+    <div class="modal-foot" id="detail-foot">
+      <button type="button" class="btn" data-close-modal>Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

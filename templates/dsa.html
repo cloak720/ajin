@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}DSA Architecture{% endblock %}
+{% block heading %}DSA Architecture{% endblock %}
+{% block subtitle %}Live view of the Queue and Binary Search Tree held in server memory{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Queue · pending orders</h2>
+      <p class="muted small">FIFO: enqueue adds at the rear, dequeue removes from the front. Both are O(1).</p>
+    </div>
+    <div class="btn-group">
+      <button class="btn" data-open-modal="create-modal">Enqueue order</button>
+      <button class="btn btn-primary" data-action="process-next" id="dsa-dequeue">Dequeue</button>
+    </div>
+  </div>
+  <div class="qviz-wrap">
+    <div class="qviz" id="qviz"></div>
+  </div>
+  <div class="dsa-notes">
+    <div><span class="op op-enqueue">ENQUEUE</span> <code>items.append(order)</code>: the new order becomes the rear.</div>
+    <div><span class="op op-dequeue">DEQUEUE</span> <code>order = items[front]; front += 1</code>: the front order leaves and moves into the BST.</div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Binary Search Tree · processed orders</h2>
+      <p class="muted small">Key = Order ID. Smaller keys go left, larger keys go right.</p>
+    </div>
+    <div class="meta-row" id="tree-meta"></div>
+  </div>
+
+  <div class="tree-controls">
+    <form id="tree-search-form" class="search-row compact" novalidate>
+      <label for="tree-search-id" class="sr-only">Find a node</label>
+      <input id="tree-search-id" inputmode="numeric" maxlength="5" placeholder="Find node by Order ID" autocomplete="off">
+      <button class="btn" type="submit">Search tree</button>
+    </form>
+    <div class="btn-group">
+      <button class="btn" id="inorder-btn">Run inorder traversal</button>
+      <button class="btn btn-ghost" id="tree-reset">Clear highlight</button>
+    </div>
+  </div>
+  <p class="trace" id="tree-trace"></p>
+
+  <div class="tree-wrap" id="tree-wrap">
+    <svg id="tree-svg" role="img" aria-label="Binary search tree of processed orders"></svg>
+  </div>
+
+  <div class="inorder">
+    <div class="inorder-label">Inorder output <span class="muted">(Left → Root → Right)</span></div>
+    <div class="inorder-strip" id="inorder-strip"></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>How an order moves through the system</h2></div>
+  <ol class="flow">
+    <li><strong>Place order</strong><span>Validated, saved to SQLite as Pending, then enqueued at the rear.</span></li>
+    <li><strong>Wait in queue</strong><span>Orders ahead of it are processed first (FIFO).</span></li>
+    <li><strong>Dequeue</strong><span>When it reaches the front, “Process next” removes it and marks it Processed.</span></li>
+    <li><strong>Insert into BST</strong><span>Placed by comparing its Order ID down from the root.</span></li>
+    <li><strong>Search / list</strong><span>BST search finds it in O(h); inorder traversal lists all in ascending ID.</span></li>
+  </ol>
+  <div class="table-wrap">
+    <table class="table complexity">
+      <thead><tr><th>Operation</th><th>Structure</th><th>Time</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td>Enqueue</td><td>Queue</td><td class="mono">O(1)</td><td class="muted">Append at rear</td></tr>
+        <tr><td>Dequeue / Peek</td><td>Queue</td><td class="mono">O(1)</td><td class="muted">Front index moves forward</td></tr>
+        <tr><td>Search pending</td><td>Queue</td><td class="mono">O(n)</td><td class="muted">Linear scan from the front</td></tr>
+        <tr><td>Insert</td><td>BST</td><td class="mono">O(h)</td><td class="muted">h ≈ log n on average, n in the worst case</td></tr>
+        <tr><td>Search</td><td>BST</td><td class="mono">O(h)</td><td class="muted">One comparison per level</td></tr>
+        <tr><td>Inorder traversal</td><td>BST</td><td class="mono">O(n)</td><td class="muted">Visits every node once</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>OrderFlow.initDsaPage();</script>
+{% endblock %}
